@@ -19,7 +19,7 @@ abstract external class ResizeObserverEntry {
     val target: Element
 }
 
-class PitchGraph(svgElementId: String, private val pitchGraphModel: PitchGraphModel) : PitchGraphModelListener {
+class PitchGraph(private val svgElement: SVGElement, private val pitchGraphModel: PitchGraphModel) : PitchGraphModelListener {
     private var width = 500
     private var height = 500
 
@@ -31,7 +31,6 @@ class PitchGraph(svgElementId: String, private val pitchGraphModel: PitchGraphMo
     private val yMinValue = log2(PITCH_CLASS_FREQUENCIES.first().pitch)
     private val yMaxValue = log2(PITCH_CLASS_FREQUENCIES.last().pitch)
 
-    private val svgElement: SVGElement
 
     private var startTime: Long = 0
     private var lastTimePoint: Long = 0
@@ -52,23 +51,29 @@ class PitchGraph(svgElementId: String, private val pitchGraphModel: PitchGraphMo
 
     private var axisRightXStart = width - marginRight
 
-    private var isTargetShowing = false
+    private var isTargetShowing = pitchGraphModel.isTargetSequenceShowing()
 
-    private var isDarkMode = false
+    private var isDarkMode = pitchGraphModel.isDarkMode()
+
+    private var disposed = false
+    private var generation = 0
+    private val resizeObserver = ResizeObserver { entries, _ ->
+        if (!disposed) {
+            for (entry in entries) {
+                onResize(entry.contentRect.width, entry.contentRect.height)
+            }
+        }
+    }
 
     private var referencePitchElement: Element? = null
 
     class PitchCoordinateData(val midiNote: Int, val noteName: String, val frequency: Float, val yCoordinate: Int, val pitchClass: String)
 
     init {
-        svgElement = document.getElementById(svgElementId) as SVGElement
-        
-        val resizeObserver = ResizeObserver { entries, _ ->
-            for (entry in entries) {
-                onResize(entry.contentRect.width, entry.contentRect.height)
-            }
-        }
         resizeObserver.observe(svgElement)
+
+        lastTimePoint = pitchGraphModel.getLastCertainPitchTime() ?: 0L
+        while (windowNeedsShift()) shiftWindowToRight()
 
         val rect = svgElement.getBoundingClientRect()
         if (rect.width > 0 && rect.height > 0) {
@@ -80,6 +85,14 @@ class PitchGraph(svgElementId: String, private val pitchGraphModel: PitchGraphMo
         redraw()
 
         pitchGraphModel.addPitchDataListener(this)
+    }
+
+    fun dispose() {
+        if (disposed) return
+        disposed = true
+        generation++
+        pitchGraphModel.removePitchDataListener(this)
+        resizeObserver.disconnect()
     }
 
     private fun onResize(newWidth: Double, newHeight: Double) {
@@ -186,7 +199,7 @@ class PitchGraph(svgElementId: String, private val pitchGraphModel: PitchGraphMo
 
     private fun updateGraphBasedOnCurrentWindow() {
         drawTimeAxis()
-        pitchGraphModel.getPointsInRange(windowStartAbsolute, windowsEndAbsolute).let { dataPointsToShow ->
+        pitchGraphModel.getCertainPointsInRange(windowStartAbsolute, windowsEndAbsolute).let { dataPointsToShow ->
             showDataPoints(dataPointsToShow, idPointMap, idsPointMap, "red")
         }
     }
@@ -229,14 +242,11 @@ class PitchGraph(svgElementId: String, private val pitchGraphModel: PitchGraphMo
     }
 
     override fun newPitchDataReceived(pitchData: PitchDataWithTime) {
-        if (startTime == 0L) {
-            startTime = pitchData.timeStamp
-            windowStartAbsolute = pitchData.timeStamp
-            windowsEndAbsolute = windowStartAbsolute + rangeInMilliseconds
-        }
-
         lastTimePoint = pitchData.timeStamp
-        window.requestAnimationFrame { timestamp: Double -> updateWithData(pitchData) }
+        val currentGeneration = generation
+        window.requestAnimationFrame { _: Double ->
+            if (!disposed && generation == currentGeneration) updateWithData(pitchData)
+        }
     }
 
     private fun updateWithData(pitchData: PitchDataWithTime) {
@@ -247,7 +257,7 @@ class PitchGraph(svgElementId: String, private val pitchGraphModel: PitchGraphMo
         if (!movePointsIfNeeded()) {
             // TODO This can be done more efficiently since the IDs of the points to connect have already been sent to the graph
             clearAndDrawLine(
-                pitchGraphModel.getPointsInRange(windowStartAbsolute, windowsEndAbsolute).map { it.id },
+                pitchGraphModel.getCertainPointsInRange(windowStartAbsolute, windowsEndAbsolute).map { it.id },
                 idPointMap,
                 idsPointMap
             )
@@ -283,6 +293,7 @@ class PitchGraph(svgElementId: String, private val pitchGraphModel: PitchGraphMo
     }
 
     private fun resetTimeWindow() {
+        generation++
         startTime = 0
         lastTimePoint = 0
         pixelStepSize = 1

@@ -45,9 +45,11 @@ kotlin {
         jsMain {
             kotlin.srcDir('src/main/kotlin')
             resources.srcDir('src/main/resources')
+            resources.srcDir('../pitch-graph/src/main/resources')
 
             dependencies {
                 implementation "org.jetbrains.kotlin:kotlin-stdlib-js"
+                implementation project(":pitch-graph")
                 implementation project(":websynthesizer")
                 implementation project(":scoregenerator-common")
                 implementation project(":score-multimodule")

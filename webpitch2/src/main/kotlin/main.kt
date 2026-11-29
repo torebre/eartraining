@@ -2,6 +2,7 @@ import io.github.oshai.kotlinlogging.KotlinLoggingConfiguration
 import io.github.oshai.kotlinlogging.Level
 import kotlinx.browser.document
 import org.jetbrains.compose.web.renderComposable
+import org.w3c.dom.svg.SVGElement
 import ui.AppControls
 import ui.AppState
 
@@ -25,6 +26,6 @@ fun main() {
         }
     }
 
-    controller.setPitchGraphElement("pitchGraph")
+    controller.setPitchGraphElement(document.getElementById("pitchGraph") as SVGElement)
     controller.generateSequence()
 }

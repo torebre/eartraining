@@ -11,6 +11,7 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
+import org.w3c.dom.svg.SVGElement
 import storage.APPLICATION_VERSION
 import storage.AttemptStorage
 import storage.ExportedAttempts
@@ -29,6 +30,11 @@ class AppController(
     val rateInput = RateInput()
     private val pitchGraphModel = PitchGraphModel()
     private val pitchDetection = PitchDetection()
+    private val graphPitchListener = object : PitchDetectionListener {
+        override fun pitchData(pitchData: PitchData) {
+            pitchGraphModel.pitchData(pitchData.pitch, pitchData.certainty)
+        }
+    }
     private val logger = KotlinLogging.logger {}
 
     private var actionSequence: List<Action> = emptyList()
@@ -55,8 +61,9 @@ class AppController(
         })
     }
 
-    fun setPitchGraphElement(svgElementId: String) {
-        pitchGraph = PitchGraph(svgElementId, pitchGraphModel)
+    fun setPitchGraphElement(svgElement: SVGElement) {
+        pitchGraph?.dispose()
+        pitchGraph = PitchGraph(svgElement, pitchGraphModel)
     }
 
     fun generateSequence() {
@@ -124,12 +131,12 @@ class AppController(
 
     private fun startPitchDetection() {
         pitchDetection.startRecording()
-        pitchDetection.addPitchDetectionListener(pitchGraphModel)
+        pitchDetection.addPitchDetectionListener(graphPitchListener)
     }
 
     private fun stopPitchDetection() {
         pitchDetection.stopRecording()
-        pitchDetection.removePitchDetectionListener(pitchGraphModel)
+        pitchDetection.removePitchDetectionListener(graphPitchListener)
     }
 
     fun saveAttempt() {

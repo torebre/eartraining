@@ -1,11 +1,9 @@
 package graph
 
-import com.kjipo.attemptprocessor.PitchData
-import PitchDetectionListener
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlin.js.Date
 
-open class PitchGraphModel : PitchGraphModelInterface, PitchDetectionListener {
+open class PitchGraphModel : PitchGraphModelInterface {
 
     private val uncertaintyCutoff = 0.01
 
@@ -18,21 +16,22 @@ open class PitchGraphModel : PitchGraphModelInterface, PitchDetectionListener {
     private var targetSequence = listOf<PitchDataWithTime>()
 
     private var referencePitch: Float? = null
+    private var isDarkMode = false
 
     private var startTime: Long? = null
 
     private val logger = KotlinLogging.logger {}
 
 
-    override fun pitchData(pitchData: PitchData) {
+    fun pitchData(pitch: Float, certainty: Float) {
         val timeNow = Date.now().toLong()
         if(startTime == null) {
             startTime = timeNow
         }
 
         startTime?.let {
-            addPitchDataWithTime(PitchDataWithTime(pitchData.pitch,
-                pitchData.certainty,
+            addPitchDataWithTime(PitchDataWithTime(pitch,
+                certainty,
                 timeNow - it,
                 idCounter++))
         }
@@ -69,6 +68,13 @@ open class PitchGraphModel : PitchGraphModelInterface, PitchDetectionListener {
     fun getReferencePitch(): Float? {
         return referencePitch
     }
+
+    fun getLastCertainPitchTime(): Long? = receivedPitchData.lastOrNull { it.certainty >= uncertaintyCutoff }?.timeStamp
+
+    fun getCertainPointsInRange(start: Long, end: Long): List<PitchDataWithTime> =
+        receivedPitchData.filter { it.certainty >= uncertaintyCutoff && it.timeStamp in start until end }
+
+    fun isDarkMode(): Boolean = isDarkMode
 
     protected fun addPitchDataWithTime(pitchDataWithTime: PitchDataWithTime) {
         receivedPitchData.add(pitchDataWithTime)
@@ -110,6 +116,7 @@ open class PitchGraphModel : PitchGraphModelInterface, PitchDetectionListener {
     }
 
     fun darkModeChanged(isDarkMode: Boolean) {
+        this.isDarkMode = isDarkMode
         pitchDataListeners.forEach { it.darkModeChanged(isDarkMode) }
     }
 
