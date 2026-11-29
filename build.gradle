@@ -4,8 +4,8 @@ allprojects {
 }
 
 buildscript {
-    ext.kotlinVersion = '2.3.0'
-    ext.composeVersion = '1.7.3'
+    ext.kotlinVersion = '2.4.20'
+    ext.composeVersion = '1.12.2'
 
     repositories {
         mavenCentral()
@@ -21,7 +21,7 @@ buildscript {
 ext {
     nodeVersion = '8.11.1'
     assert4jVersion = '3.12.2'
-    kotlinVersion = '2.3.0'
+    kotlinVersion = '2.4.20'
     serializationRuntime = '1.8.0'
     multiplatform = '$kotlinVersion'
     kotlinLogging = '7.0.3'
@@ -42,9 +42,8 @@ ext {
 
 subprojects {
     repositories {
+        google()
         mavenCentral()
-        // TODO It should not be necessary to define this at this location
-        maven { url = "https://kotlin.bintray.com/kotlinx" }
     }
 
 }
